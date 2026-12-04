@@ -11,8 +11,11 @@ Custom JS/CSS for the Democracy in Action Webflow site. Vite builds one bundle,
 ## GSAP
 
 GSAP isn't bundled. Turn it on in Webflow under Site settings > GSAP integration,
-and tick any plugins you need. `src/vendor/gsap.js` re-exports Webflow's global, so
+and tick any plugins you need. `src/vendor/gsap.js` re-exports Webflow's globals, so
 components keep writing `import gsap, { ScrollTrigger } from 'gsap'`.
+
+Plugins in use: DrawSVG and CustomEase (events filter). Shared eases live in
+`src/core/eases.js`, shared offsets in `src/core/delays.js`.
 
 ## Develop
 

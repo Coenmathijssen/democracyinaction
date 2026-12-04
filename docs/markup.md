@@ -173,3 +173,74 @@ Form Block .cc-newsletter                         data-component="newsletter-for
   fits its height to the inputs. At 767px and below the fields and the button stack.
 - Optional: `data-turnstile-sitekey="<site key>"` on the Form Block turns on Cloudflare's
   bot check. The Worker needs the matching secret first (worker/README.md).
+
+## Events filter
+
+On Calls, News & Events (`section#events`). The **events-filter** component filters the
+events list by organiser and by time, with chips above the list.
+
+```
+.events-blocks-wrapper                          data-component="events-filter", data-default-organizer="Democracy in Action"
+  .cc-events-filter-area                        filter, list and empty state, 2.5em apart
+    .cc-events-filter                           padded like .events-block, so it lines up with the date pills
+      .cc-events-filter-groups
+        .cc-events-filter-group                 role="group", aria-label
+          .cc-events-filter-label               "Organized by" / "When"
+          .cc-events-filter-chips
+            button.cc-events-filter-chip        data-js="filter-chip", data-filter-group, data-filter-value
+              .cc-events-filter-chip-ring
+                .cc-events-filter-chip-dot      data-js="chip-dot", scale 0 at rest
+                  svg.cc-events-filter-chip-icon
+                    path                        data-js="checkmark-left"
+                    path                        data-js="checkmark-right"
+              .cc-events-filter-chip-text
+      .cc-events-filter-meta
+        div                                     data-js="events-count", data-label-one, data-label-other
+        .cc-events-filter-clear-wrap            data-js="events-clear-wrap"
+          .cc-events-filter-clear-inner
+            .cc-events-filter-sep
+            button.cc-events-filter-clear       data-js="events-clear"
+    Collection List .events-cms-list-wrapper    all events, start date descending, no filter
+      .events-cms-list                          data-js="events-list"
+        .events-cms-item                        data-js="events-item", data-date, data-organizer (both bound to the CMS)
+          ...
+            .cc-events-organizer                data-js="events-organizer", in the desktop and the mobile info row
+              .cc-events-organizer-dot          data-js="events-organizer-dot"
+              .para-p5                          data-js="events-organizer-name", text bound to Organized by
+    .cc-events-empty                            data-js="events-empty"
+```
+
+- A chip filters on its `data-filter-group` and `data-filter-value`. The groups are
+  `organizer` and `when`. For `organizer` the value is the name of an option of the CMS
+  field **Organized by** (case doesn't matter); for `when` it is `upcoming` or `past`.
+  To add an organiser: add the option in the CMS and copy a chip with that name as value.
+- Several chips can be on at once. Chips in one group add up (this organiser or that
+  one), groups narrow each other (these organisers and upcoming). Clicking an active chip
+  switches it off. A group without an active chip shows everything.
+- `data-organizer` and `data-date` on `.events-cms-item` are custom attributes bound to
+  the CMS fields **Organized by** and **Start Date**. An event without an organiser counts
+  as `data-default-organizer` and gets that name on its card. An event without a date
+  counts as upcoming.
+- Upcoming or past is worked out in the browser from `data-date` (today counts as
+  upcoming), so one list holds all events and nothing goes stale between two publishes.
+  The code also orders the list once: upcoming first with the soonest on top, then past
+  with the latest on top. Without the code the list shows Webflow's order.
+- State classes, styled in Webflow: `.cc-events-filter-chip.cc-active` (selected chip),
+  `.events-cms-item.cc-hidden` (filtered out), `.cc-events-empty.cc-active` (nothing
+  matches), `.cc-events-filter-clear-wrap.cc-active` (a filter is on) and
+  `.cc-events-organizer-dot.cc-muted` (not the default organiser).
+- The chip's colours change with a CSS transition on `.cc-events-filter-chip`. The dot and
+  the checkmark are a GSAP timeline, built once per chip and played to select. Deselecting
+  is a quicker tween of its own (0.15s): the dot shrinks away with the checkmark in it.
+  The checkmark is drawn with DrawSVG and `checkmarkEase` (`src/core/eases.js`); the
+  offsets come from `src/core/delays.js`. Both plugins have to be ticked in Site
+  settings > GSAP integration. Without DrawSVG the checkmark shows without the draw.
+- "Clear filters" opens with `grid-template-columns: 0fr` to `1fr` on
+  `.cc-events-filter-clear-wrap`, so the count slides aside instead of jumping. While
+  closed the code sets `inert` on it, which keeps it out of the tab order.
+- The count's words come from `data-label-one` and `data-label-other` ("event", "events").
+- The chips and the clear button are real `button` elements (Custom Element with tag
+  `button`). A Link Block would render as a link.
+- The old filter (`.events-filters-wrapper`) and the old upcoming list
+  (`.events-cms-list-wrapper.upcoming`) are still in the Navigator, with their
+  visibility off, so they are not on the page.
