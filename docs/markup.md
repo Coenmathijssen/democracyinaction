@@ -230,9 +230,8 @@ events list by organiser and by time, with chips above the list.
   matches), `.cc-events-filter-clear-wrap.cc-active` (a filter is on) and
   `.cc-events-organizer-dot.cc-muted` (not the default organiser).
 - The chip's colours change with a CSS transition on `.cc-events-filter-chip`. The dot and
-  the checkmark are a GSAP timeline, built once per chip and played to select. Deselecting
-  is a quicker tween of its own (0.15s): the dot shrinks away with the checkmark in it.
-  The checkmark is drawn with DrawSVG and `checkmarkEase` (`src/core/eases.js`); the
+  the checkmark are a GSAP timeline, built once per chip, played to select and reversed
+  three times as fast to deselect (`DESELECT_SPEED` in the component). The checkmark is drawn with DrawSVG and `checkmarkEase` (`src/core/eases.js`); the
   offsets come from `src/core/delays.js`. Both plugins have to be ticked in Site
   settings > GSAP integration. Without DrawSVG the checkmark shows without the draw.
 - "Clear filters" opens with `grid-template-columns: 0fr` to `1fr` on

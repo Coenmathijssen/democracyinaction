@@ -5,11 +5,15 @@ import { checkmarkEase } from '@/core/eases'
 const UPCOMING = 'upcoming'
 const PAST = 'past'
 
+// How much faster a chip's timeline runs backwards: switching a chip off takes 0.1s.
+const DESELECT_SPEED = 3
+
 /**
  * Events filter: chips above the events list that filter it by organiser and by time.
  * Chips in one group add up (organiser A or B), groups narrow each other (A and
- * upcoming), and a group without an active chip shows everything. The chip, list and empty states are Webflow classes (cc-active, cc-hidden);
- * the code toggles them and plays the checkmark.
+ * upcoming), and a group without an active chip shows everything. The chip, list and
+ * empty states are Webflow classes (cc-active, cc-hidden); the code toggles them and
+ * plays the checkmark.
  *
  * Whether an event is upcoming or past is worked out here from its date, so the list
  * stays right on the days between two publishes. The list is also put in reading
@@ -52,7 +56,6 @@ export default class EventsFilter {
     this.chips?.forEach((chip) => {
       chip.element.removeEventListener('click', this.handleChipClick)
       chip.timeline.kill()
-      chip.outTween?.kill()
     })
     this.clearButton?.removeEventListener('click', this.handleClearClick)
     this.listTimeline?.kill()
@@ -63,11 +66,10 @@ export default class EventsFilter {
     group: element.dataset.filterGroup,
     value: this.normalize(element.dataset.filterValue),
     active: false,
-    dot: element.querySelector('[data-js="chip-dot"]'),
     timeline: this.createChipTimeline(element),
   })
 
-  // Built once per chip and played to select it. Deselecting has its own, quicker tween.
+  // Built once per chip: played to select it, reversed at DESELECT_SPEED to deselect it.
   createChipTimeline = (element) => {
     const dot = element.querySelector('[data-js="chip-dot"]')
     const checkmarkLeft = element.querySelector('[data-js="checkmark-left"]')
@@ -75,8 +77,10 @@ export default class EventsFilter {
     const timeline = gsap.timeline({ paused: true })
     if (!dot) return timeline
 
-    // The dot waits at scale 0 (set in Webflow) and fills the ring.
-    timeline.to(dot, { scale: 1, duration: 0.3, ease: checkmarkEase })
+    // The dot waits at scale 0 (set in Webflow) and fills the ring. force3D is off because
+    // GSAP's 3D layer is dropped when the tween ends, which shifts the checkmark a fraction
+    // of a pixel.
+    timeline.to(dot, { scale: 1, duration: 0.3, ease: checkmarkEase, force3D: false })
 
     // Without DrawSVG the checkmark is simply there and scales in with the dot.
     if (!DrawSVGPlugin || !checkmarkLeft || !checkmarkRight) return timeline
@@ -94,21 +98,32 @@ export default class EventsFilter {
 
     return {
       element,
-      // An event without an organiser counts as the default one; one without a date as upcoming.
-      organizer: this.normalize(element.dataset.organizer || this.defaultOrganizer),
       time: dated ? time : Number.MAX_SAFE_INTEGER,
-      when: dated && time < this.today ? PAST : UPCOMING,
+      // Keyed by a chip's data-filter-group. An event without an organiser counts as the
+      // default one; one without a date as upcoming.
+      filters: {
+        organizer: this.normalize(element.dataset.organizer || this.defaultOrganizer),
+        when: dated && time < this.today ? PAST : UPCOMING,
+      },
     }
   }
 
-  // Replayed on every filter change, so the new result fades in as one.
+  // Replayed on every filter change, so the new result fades in as one. immediateRender
+  // is off: a fromTo would otherwise put the list in its hidden start state right here.
   createListTimeline = () => {
     this.listTimeline = gsap
       .timeline({ paused: true })
       .fromTo(
         [this.list, this.empty].filter(Boolean),
         { autoAlpha: 0, y: 12 },
-        { autoAlpha: 1, y: 0, duration: 0.4, ease: 'power3.out', clearProps: 'transform' },
+        {
+          autoAlpha: 1,
+          y: 0,
+          duration: 0.4,
+          ease: 'power3.out',
+          clearProps: 'transform',
+          immediateRender: false,
+        },
       )
   }
 
@@ -140,40 +155,24 @@ export default class EventsFilter {
     chip.element.classList.toggle('cc-active', active)
     chip.element.setAttribute('aria-pressed', String(active))
 
-    chip.outTween?.kill()
-
-    if (this.reducedMotion) chip.timeline.progress(active ? 1 : 0).pause()
-    else if (active) chip.timeline.restart()
-    else this.hideChip(chip)
-  }
-
-  // The dot shrinks away with the checkmark inside it, then the timeline resets
-  // unseen, so the next select draws the checkmark from the start again.
-  hideChip = (chip) => {
-    chip.timeline.pause()
-    if (!chip.dot) return chip.timeline.progress(0)
-
-    chip.outTween = gsap.to(chip.dot, {
-      scale: 0,
-      duration: 0.15,
-      ease: 'power2.in',
-      onComplete: () => chip.timeline.progress(0),
-    })
+    if (this.reducedMotion) chip.timeline.progress(active ? 1 : 0)
+    else if (active) chip.timeline.timeScale(1).play()
+    else chip.timeline.timeScale(DESELECT_SPEED).reverse()
   }
 
   update = ({ animate = true } = {}) => {
-    const activeChips = this.chips.filter((chip) => chip.active)
-    const groups = new Map()
-    activeChips.forEach((chip) => groups.set(chip.group, [...(groups.get(chip.group) ?? []), chip.value]))
+    const groups = this.getActiveGroups()
+    const filtered = groups.length > 0
 
-    const visible = new Set(
-      this.items.filter((item) => [...groups].every(([group, values]) => values.includes(item[group]))),
-    )
-    const filtered = activeChips.length > 0
+    this.items.forEach((item) => {
+      item.visible = groups.every(([group, values]) => values.has(item.filters[group]))
+      item.element.classList.toggle('cc-hidden', !item.visible)
+    })
 
-    this.items.forEach((item) => item.element.classList.toggle('cc-hidden', !visible.has(item)))
-    this.empty?.classList.toggle('cc-active', !visible.size)
-    this.setCount(visible.size)
+    const total = this.items.filter((item) => item.visible).length
+
+    this.empty?.classList.toggle('cc-active', !total)
+    this.setCount(total)
 
     if (this.clearWrap) {
       this.clearWrap.classList.toggle('cc-active', filtered)
@@ -181,6 +180,18 @@ export default class EventsFilter {
     }
 
     if (animate && !this.reducedMotion) this.listTimeline.restart()
+  }
+
+  // The active values per group, as [group, Set of values] pairs. A group without an
+  // active chip is left out, so it filters nothing.
+  getActiveGroups = () => {
+    const groups = new Map()
+
+    this.chips
+      .filter((chip) => chip.active)
+      .forEach((chip) => groups.set(chip.group, (groups.get(chip.group) ?? new Set()).add(chip.value)))
+
+    return [...groups]
   }
 
   // The words come from the markup, so the copy stays editable in Webflow.
@@ -193,8 +204,12 @@ export default class EventsFilter {
 
   // Upcoming events first, soonest on top. Then past events, latest on top.
   sortItems = () => {
-    const upcoming = this.items.filter((item) => item.when === UPCOMING).sort((a, b) => a.time - b.time)
-    const past = this.items.filter((item) => item.when === PAST).sort((a, b) => b.time - a.time)
+    const upcoming = this.items.filter((item) => item.filters.when === UPCOMING)
+    const past = this.items.filter((item) => item.filters.when === PAST)
+
+    upcoming.sort((a, b) => a.time - b.time)
+    past.sort((a, b) => b.time - a.time)
+
     const sorted = [...upcoming, ...past]
     const moved = sorted.some((item, index) => item !== this.items[index])
 
@@ -205,7 +220,7 @@ export default class EventsFilter {
   // The organiser tag on a card: events without an organiser get the default one's
   // name, and other organisers a muted dot.
   fillOrganizer = (item) => {
-    const isDefault = item.organizer === this.normalize(this.defaultOrganizer)
+    const isDefault = item.filters.organizer === this.normalize(this.defaultOrganizer)
 
     item.element.querySelectorAll('[data-js="events-organizer-name"]').forEach((name) => {
       if (name.textContent.trim()) return
