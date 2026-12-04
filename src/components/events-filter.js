@@ -8,6 +8,23 @@ const PAST = 'past'
 // How much faster a chip's timeline runs backwards: switching a chip off takes 0.1s.
 const DESELECT_SPEED = 3
 
+// Webflow writes a date bound to an attribute as "December 10, 2026".
+const DATE_PATTERN = /^([a-z]+) (\d{1,2}), (\d{4})$/i
+const MONTHS = [
+  'january',
+  'february',
+  'march',
+  'april',
+  'may',
+  'june',
+  'july',
+  'august',
+  'september',
+  'october',
+  'november',
+  'december',
+]
+
 /**
  * Events filter: chips above the events list that filter it by organiser and by time.
  * Chips in one group add up (organiser A or B), groups narrow each other (A and
@@ -37,7 +54,6 @@ export default class EventsFilter {
     this.clearButton = this.element.querySelector('[data-js="events-clear"]')
     this.clearWrap = this.element.querySelector('[data-js="events-clear-wrap"]')
     this.empty = this.element.querySelector('[data-js="events-empty"]')
-    this.defaultOrganizer = this.element.dataset.defaultOrganizer ?? ''
     this.reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
     const today = new Date()
@@ -46,7 +62,6 @@ export default class EventsFilter {
 
     this.items = [...this.list.querySelectorAll('[data-js="events-item"]')].map(this.createItem)
     this.sortItems()
-    this.items.forEach(this.fillOrganizer)
     this.createListTimeline()
     this.bindEvents()
     this.update({ animate: false })
@@ -93,19 +108,29 @@ export default class EventsFilter {
   }
 
   createItem = (element) => {
-    const time = Date.parse(element.dataset.date ?? '')
-    const dated = !Number.isNaN(time)
+    const time = this.parseDate(element.dataset.date)
 
     return {
       element,
-      time: dated ? time : Number.MAX_SAFE_INTEGER,
-      // Keyed by a chip's data-filter-group. An event without an organiser counts as the
-      // default one; one without a date as upcoming.
+      time,
+      // Keyed by a chip's data-filter-group.
       filters: {
-        organizer: this.normalize(element.dataset.organizer || this.defaultOrganizer),
-        when: dated && time < this.today ? PAST : UPCOMING,
+        organizer: this.normalize(element.dataset.organizer),
+        when: time < this.today ? PAST : UPCOMING,
       },
     }
+  }
+
+  // The start of the event's day, in the visitor's time. Read by hand, because browsers
+  // only promise to parse ISO dates. An event without a readable date counts as upcoming
+  // and sorts last.
+  parseDate = (value = '') => {
+    const [, month, day, year] = value.trim().match(DATE_PATTERN) ?? []
+    const monthIndex = MONTHS.indexOf(this.normalize(month))
+
+    if (monthIndex < 0) return Number.MAX_SAFE_INTEGER
+
+    return new Date(Number(year), monthIndex, Number(day)).getTime()
   }
 
   // Replayed on every filter change, so the new result fades in as one. immediateRender
@@ -215,23 +240,6 @@ export default class EventsFilter {
 
     this.items = sorted
     if (moved) this.list.append(...sorted.map((item) => item.element))
-  }
-
-  // The organiser tag on a card: events without an organiser get the default one's
-  // name, and other organisers a muted dot.
-  fillOrganizer = (item) => {
-    const isDefault = item.filters.organizer === this.normalize(this.defaultOrganizer)
-
-    item.element.querySelectorAll('[data-js="events-organizer-name"]').forEach((name) => {
-      if (name.textContent.trim()) return
-
-      name.textContent = this.defaultOrganizer
-      // Webflow hides an element bound to an empty CMS field with this class.
-      name.classList.remove('w-dyn-bind-empty')
-    })
-    item.element.querySelectorAll('[data-js="events-organizer-dot"]').forEach((dot) => {
-      dot.classList.toggle('cc-muted', !isDefault)
-    })
   }
 
   normalize = (value = '') => value.trim().toLowerCase()

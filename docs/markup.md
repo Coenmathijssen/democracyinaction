@@ -180,7 +180,7 @@ On Calls, News & Events (`section#events`). The **events-filter** component filt
 events list by organiser and by time, with chips above the list.
 
 ```
-.events-blocks-wrapper                          data-component="events-filter", data-default-organizer="Democracy in Action"
+.events-blocks-wrapper                          data-component="events-filter"
   .cc-events-filter-area                        filter, list and empty state, 2.5em apart
     .cc-events-filter                           padded like .events-block, so it lines up with the date pills
       .cc-events-filter-groups
@@ -204,9 +204,9 @@ events list by organiser and by time, with chips above the list.
       .events-cms-list                          data-js="events-list"
         .events-cms-item                        data-js="events-item", data-date, data-organizer (both bound to the CMS)
           ...
-            .cc-events-organizer                data-js="events-organizer", in the desktop and the mobile info row
-              .cc-events-organizer-dot          data-js="events-organizer-dot"
-              .para-p5                          data-js="events-organizer-name", text bound to Organized by
+            .cc-events-organizer                in the desktop and the mobile info row
+              .cc-events-organizer-dot
+              .para-p5                          text bound to Organized by
     .cc-events-empty                            data-js="events-empty"
 ```
 
@@ -218,17 +218,21 @@ events list by organiser and by time, with chips above the list.
   one), groups narrow each other (these organisers and upcoming). Clicking an active chip
   switches it off. A group without an active chip shows everything.
 - `data-organizer` and `data-date` on `.events-cms-item` are custom attributes bound to
-  the CMS fields **Organized by** and **Start Date**. An event without an organiser counts
-  as `data-default-organizer` and gets that name on its card. An event without a date
-  counts as upcoming.
+  the CMS fields **Organized by** and **Start Date**. **Organized by** is a required
+  field, so every event has an organiser. Webflow writes the date as "December 10, 2026"
+  and offers no other format for an attribute; the code reads exactly that format. An
+  event without a readable date counts as upcoming and sorts last.
 - Upcoming or past is worked out in the browser from `data-date` (today counts as
   upcoming), so one list holds all events and nothing goes stale between two publishes.
   The code also orders the list once: upcoming first with the soonest on top, then past
   with the latest on top. Without the code the list shows Webflow's order.
 - State classes, styled in Webflow: `.cc-events-filter-chip.cc-active` (selected chip),
   `.events-cms-item.cc-hidden` (filtered out), `.cc-events-empty.cc-active` (nothing
-  matches), `.cc-events-filter-clear-wrap.cc-active` (a filter is on) and
-  `.cc-events-organizer-dot.cc-muted` (not the default organiser).
+  matches), and `.cc-events-filter-clear-wrap.cc-active` (a filter is on).
+- The organiser dot is yellow in Webflow. `src/styles/events-filter.css` mutes it on cards
+  whose `data-organizer` isn't "Democracy in Action", because the Designer can't style by
+  a CMS value. Setting that with Conditional visibility in the Designer (two dots) would
+  replace the rule.
 - The chip's colours change with a CSS transition on `.cc-events-filter-chip`. The dot and
   the checkmark are a GSAP timeline, built once per chip, played to select and reversed
   three times as fast to deselect (`DESELECT_SPEED` in the component). The checkmark is drawn with DrawSVG and `checkmarkEase` (`src/core/eases.js`); the
@@ -240,6 +244,3 @@ events list by organiser and by time, with chips above the list.
 - The count's words come from `data-label-one` and `data-label-other` ("event", "events").
 - The chips and the clear button are real `button` elements (Custom Element with tag
   `button`). A Link Block would render as a link.
-- The old filter (`.events-filters-wrapper`) and the old upcoming list
-  (`.events-cms-list-wrapper.upcoming`) are still in the Navigator, with their
-  visibility off, so they are not on the page.
