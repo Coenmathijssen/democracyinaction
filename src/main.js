@@ -1,5 +1,6 @@
 import { app } from '@/core/app'
 import '@/styles/events-filter.css'
+import '@/styles/external-link.css'
 import '@/styles/header-search.css'
 import '@/styles/newsletter-form.css'
 

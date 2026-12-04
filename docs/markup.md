@@ -203,6 +203,7 @@ events list by organiser and by time, with chips above the list.
     Collection List .events-cms-list-wrapper    all events, start date descending, no filter
       .events-cms-list                          data-js="events-list"
         .events-cms-item                        data-js="events-item", data-date, data-organizer (both bound to the CMS)
+          a.events-block                        data-component="external-link", data-external-url (see External link)
           ...
             .cc-events-organizer                in the desktop and the mobile info row
               .cc-events-organizer-dot
@@ -244,3 +245,22 @@ events list by organiser and by time, with chips above the list.
 - The count's words come from `data-label-one` and `data-label-other` ("event", "events").
 - The chips and the clear button are real `button` elements (Custom Element with tag
   `button`). A Link Block would render as a link.
+
+## External link
+
+A link to a CMS item that should open another site when the item has one. Used on the
+event cards (`a.events-block`): an event with **External link** filled opens that page in
+a new tab, every other event opens its own page.
+
+```
+a.events-block      data-component="external-link"
+                    data-external-url, bound to the CMS field External link
+```
+
+- In Webflow the link stays set to the item's own page. One link can't be bound to "this
+  field, or else the page", so the **external-link** component swaps `href` when
+  `data-external-url` holds a web address (http or https), and adds `target="_blank"` and
+  `rel="noopener"`. Without the code the card opens the event's own page.
+- `src/styles/external-link.css` turns the card's arrow 45 degrees up for those cards.
+- The event's own page still exists in the CMS; the overview just no longer links to it.
+- To use it on another link to a CMS item: add both attributes and bind the second one.

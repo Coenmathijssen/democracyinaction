@@ -1,4 +1,5 @@
 import EventsFilter from '@/components/events-filter'
+import ExternalLink from '@/components/external-link'
 import HeaderBackdrop from '@/components/header-backdrop'
 import HeaderScroll from '@/components/header-scroll'
 import HeaderSearch from '@/components/header-search'
@@ -6,6 +7,7 @@ import NewsletterForm from '@/components/newsletter-form'
 
 const components = {
   'events-filter': EventsFilter,
+  'external-link': ExternalLink,
   'header-backdrop': HeaderBackdrop,
   'header-scroll': HeaderScroll,
   'header-search': HeaderSearch,

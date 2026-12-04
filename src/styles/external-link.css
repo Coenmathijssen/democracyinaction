@@ -1,0 +1,5 @@
+/* An event card that leaves the site points its arrow up and out. Keyed on the attribute,
+   so it shows without JavaScript too. */
+[data-external-url^="http"] .events-block-arrow .img {
+  transform: rotate(-45deg);
+}
