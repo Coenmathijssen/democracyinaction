@@ -295,9 +295,9 @@ dialog.cc-modal              data-component="modal"  data-modal="map"
 - The browser's `showModal()` does the focus work: focus moves into the dialog, Tab stays
   inside it, the page behind can't be clicked, and focus returns to the link on close.
 - One GSAP timeline opens the modal: the scrim fades (power2), the panel is wiped in from
-  its bottom edge with a clip-path (expo), and the panel's scale starts a beat later and
-  lands first. To close, the same timeline is played back in 0.4 seconds; when it is back
-  at the start the dialog itself closes. It is built on the first open: GSAP can't measure
+  top to bottom with a clip-path (expo), and the close button grows in a beat later and
+  faster. To close, the same timeline is played back in 0.3 seconds; when it is back at
+  the start the dialog itself closes. It is built on the first open: GSAP can't measure
   an element in a closed dialog without moving it, and moving an iframe reloads it.
 - The page behind doesn't scroll while the modal is open: wheel, touch drags and the
   scroll keys are cancelled on the dialog, so there is no `overflow: hidden` and no jump.

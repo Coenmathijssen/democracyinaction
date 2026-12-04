@@ -8,10 +8,10 @@ import { Delays } from '@/core/delays'
  */
 
 // Seconds in which the same timeline is played back to close the modal.
-const CLOSE_DURATION = 0.4
+const CLOSE_DURATION = 0.3
 
-// The panel is wiped in from its bottom edge: the top inset of the clip runs from 100% to 0%.
-const CLIP_HIDDEN = 'inset(100% 0% 0% 0%)'
+// The panel is wiped in from top to bottom: the bottom inset of the clip runs from 100% to 0%.
+const CLIP_HIDDEN = 'inset(0% 0% 100% 0%)'
 const CLIP_SHOWN = 'inset(0% 0% 0% 0%)'
 
 // Keys that would scroll the page behind the modal.
@@ -34,7 +34,8 @@ export default class Modal {
     if (!this.name || !this.scrim || !this.panel || !this.element.showModal) return
 
     this.hash = `#${this.name}`
-    this.closers = [this.scrim, ...this.element.querySelectorAll('[data-js="modal-close"]')]
+    this.buttons = [...this.element.querySelectorAll('[data-js="modal-close"]')]
+    this.closers = [this.scrim, ...this.buttons]
     this.preloads = [...this.element.querySelectorAll('[data-js="modal-preload"]')]
     this.opened = false
     this.reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -62,14 +63,14 @@ export default class Modal {
   // rendered, and for an element in a closed dialog it would move the panel to the end of
   // the page for a moment. Moving an iframe reloads it, so the map would load on every page.
   //
-  // The scrim fades while the panel is wiped in; the panel's scale starts a beat later and
-  // lands first, so the panel settles while the wipe is still finishing.
+  // The scrim fades while the panel is wiped in from the top; the close button, at the top
+  // of the panel, grows in a beat later and faster.
   createTimeline = () => {
     this.timeline = gsap
       .timeline({ paused: true })
       .fromTo(this.scrim, { opacity: 0 }, { opacity: 1, duration: 0.5, ease: 'power2.out' })
-      .fromTo(this.panel, { clipPath: CLIP_HIDDEN }, { clipPath: CLIP_SHOWN, duration: 0.9, ease: 'expo.out' }, '<')
-      .fromTo(this.panel, { scale: 0.94 }, { scale: 1, duration: 0.6, ease: 'expo.out' }, '<' + Delays.Four)
+      .fromTo(this.panel, { clipPath: CLIP_HIDDEN }, { clipPath: CLIP_SHOWN, duration: 0.45, ease: 'expo.out' }, '<')
+      .fromTo(this.buttons, { scale: 0 }, { scale: 1, duration: 0.35, ease: 'expo.out' }, '<' + Delays.Four)
   }
 
   bindEvents = () => {
