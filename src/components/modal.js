@@ -13,6 +13,9 @@ const CLOSE_SPEED = 2
 // Keys that would scroll the page behind the modal.
 const SCROLL_KEYS = ['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End']
 
+// Longest wait, in milliseconds, for a quiet moment before the preload starts.
+const PRELOAD_TIMEOUT = 2000
+
 export default class Modal {
   constructor(element) {
     if (!element) return
@@ -28,11 +31,12 @@ export default class Modal {
 
     this.hash = `#${this.name}`
     this.closers = [this.scrim, ...this.element.querySelectorAll('[data-js="modal-close"]')]
+    this.preloads = [...this.element.querySelectorAll('[data-js="modal-preload"]')]
     this.opened = false
     this.reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
-    this.createTimeline()
     this.bindEvents()
+    this.schedulePreload()
 
     if (window.location.hash === this.hash) this.open()
   }
@@ -46,8 +50,12 @@ export default class Modal {
     this.element.removeEventListener('touchmove', this.preventScroll)
     document.removeEventListener('click', this.handleDocumentClick)
     document.removeEventListener('keydown', this.handleKeydown)
+    window.removeEventListener('load', this.preloadWhenIdle)
   }
 
+  // Built on the first open, not on load. To read the panel's transform GSAP needs it
+  // rendered, and for an element in a closed dialog it would move the panel to the end of
+  // the page for a moment. Moving an iframe reloads it, so the map would load on every page.
   createTimeline = () => {
     this.timeline = gsap
       .timeline({ paused: true, onReverseComplete: this.handleReverseComplete })
@@ -73,11 +81,37 @@ export default class Modal {
     document.addEventListener('keydown', this.handleKeydown)
   }
 
+  // An iframe with loading="lazy" in a closed dialog waits until the modal opens. The ones
+  // marked for preload start earlier, in the background: after the page itself has loaded
+  // and the browser has a quiet moment, so the page never waits for them. Only on pages
+  // with a link to this modal; the others would load it for nothing.
+  schedulePreload = () => {
+    if (!this.preloads.length || !this.hasTrigger()) return
+
+    if (document.readyState === 'complete') this.preloadWhenIdle()
+    else window.addEventListener('load', this.preloadWhenIdle, { once: true })
+  }
+
+  preloadWhenIdle = () => {
+    if (window.requestIdleCallback) window.requestIdleCallback(this.preload, { timeout: PRELOAD_TIMEOUT })
+    else setTimeout(this.preload)
+  }
+
+  preload = () => {
+    this.preloads.forEach((frame) => {
+      frame.loading = 'eager'
+    })
+  }
+
   // One listener for every trigger, so links added later in the Designer, in rich text
   // or in the CMS work without their own setup.
+  isTrigger = (link) => link.hash === this.hash && link.origin === window.location.origin
+
+  hasTrigger = () => [...document.links].some(this.isTrigger)
+
   handleDocumentClick = (event) => {
     const link = event.target.closest?.('a[href]')
-    if (!link || link.hash !== this.hash || link.origin !== window.location.origin) return
+    if (!link || !this.isTrigger(link)) return
 
     event.preventDefault()
     this.open()
@@ -92,7 +126,7 @@ export default class Modal {
   // The dialog is closed, by handleReverseComplete or by the browser itself.
   handleClose = () => {
     this.opened = false
-    this.timeline.pause(0)
+    this.timeline?.pause(0)
   }
 
   handleReverseComplete = () => this.element.close()
@@ -112,6 +146,7 @@ export default class Modal {
     this.opened = true
     // showModal() keeps focus inside the dialog and close() hands it back to the trigger.
     if (!this.element.open) this.element.showModal()
+    if (!this.timeline) this.createTimeline()
 
     if (this.reducedMotion) this.timeline.progress(1)
     else this.timeline.timeScale(1).play()
