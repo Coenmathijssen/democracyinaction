@@ -1,0 +1,6 @@
+/* Only what the Webflow Designer can't style. Layout and states live in Webflow classes. */
+
+/* The scrim is an element of its own (so the timeline can fade it), not the browser's. */
+[data-component="modal"]::backdrop {
+  background: transparent;
+}

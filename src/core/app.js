@@ -3,6 +3,7 @@ import ExternalLink from '@/components/external-link'
 import HeaderBackdrop from '@/components/header-backdrop'
 import HeaderScroll from '@/components/header-scroll'
 import HeaderSearch from '@/components/header-search'
+import Modal from '@/components/modal'
 import NewsletterForm from '@/components/newsletter-form'
 
 const components = {
@@ -11,6 +12,7 @@ const components = {
   'header-backdrop': HeaderBackdrop,
   'header-scroll': HeaderScroll,
   'header-search': HeaderSearch,
+  modal: Modal,
   'newsletter-form': NewsletterForm,
 }
 

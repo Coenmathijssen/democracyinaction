@@ -264,3 +264,43 @@ a.events-block      data-component="external-link"
 - `src/styles/external-link.css` turns the card's arrow 45 degrees up for those cards.
 - The event's own page still exists in the CMS; the overview just no longer links to it.
 - To use it on another link to a CMS item: add both attributes and bind the second one.
+
+## Modal
+
+A dialog that sits in the Footer component, so it is on every page. The map modal is the
+first one: `data-modal="map"`.
+
+```
+dialog.cc-modal              data-component="modal"  data-modal="map"
+  div.cc-modal-scrim         data-js="modal-scrim"
+  div.cc-modal-panel         data-js="modal-panel"
+    div.cc-modal-header
+      div.cc-modal-heading   eyebrow + h2#map-modal-title
+      button.cc-modal-close  data-js="modal-close"  aria-label="Close map"
+    div.cc-modal-body
+      iframe.cc-modal-frame  loading="lazy"
+```
+
+- **Opening it:** any link on the site whose URL ends in `#map` (the `data-modal` name)
+  opens the modal instead of following the link. In the Designer: Link settings > URL >
+  `#map`. In rich text or a CMS link field: the same, or the full address of any page of
+  the site with `#map` behind it. The **modal** component listens on the document, so a
+  new link needs no attribute. Opening a page with `#map` in its address opens the modal
+  on load.
+- **Closing it:** the close button, a click on the scrim, or Escape.
+- No element on the site may have the id `map`: Webflow's own scroll script would scroll
+  to it. That is why the name sits in `data-modal` and not in an id.
+- Never give `.cc-modal` a `display` value in the Designer: a closed `dialog` is hidden
+  by the browser's own `display: none`, and a class would overrule that.
+- The browser's `showModal()` does the focus work: focus moves into the dialog, Tab stays
+  inside it, the page behind can't be clicked, and focus returns to the link on close.
+- One GSAP timeline (scrim fades, panel rises) plays to open and runs back twice as fast
+  to close; the dialog itself closes when it is back at the start.
+- The page behind doesn't scroll while the modal is open: wheel, touch drags and the
+  scroll keys are cancelled on the dialog, so there is no `overflow: hidden` and no jump.
+- The map starts loading the first time the modal opens (`loading="lazy"` inside a
+  closed dialog), so other page views don't pay for it. To change the map, edit the
+  iframe's `src` and `title` attributes.
+- `src/styles/modal.css` only clears the browser's own `::backdrop`.
+- Another modal: copy the dialog, change `data-modal` (say `video`) and the labels, and
+  link to `#video`.
