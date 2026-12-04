@@ -7,8 +7,12 @@ import { Delays } from '@/core/delays'
  * Markup: docs/markup.md.
  */
 
-// The same timeline closes the modal, reversed at this speed.
-const CLOSE_SPEED = 2
+// Seconds in which the same timeline is played back to close the modal.
+const CLOSE_DURATION = 0.4
+
+// The panel is wiped in from its bottom edge: the top inset of the clip runs from 100% to 0%.
+const CLIP_HIDDEN = 'inset(100% 0% 0% 0%)'
+const CLIP_SHOWN = 'inset(0% 0% 0% 0%)'
 
 // Keys that would scroll the page behind the modal.
 const SCROLL_KEYS = ['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End']
@@ -42,6 +46,7 @@ export default class Modal {
   }
 
   destroy = () => {
+    this.rewind?.kill()
     this.timeline?.kill()
     this.closers?.forEach((closer) => closer.removeEventListener('click', this.close))
     this.element.removeEventListener('cancel', this.handleCancel)
@@ -56,16 +61,15 @@ export default class Modal {
   // Built on the first open, not on load. To read the panel's transform GSAP needs it
   // rendered, and for an element in a closed dialog it would move the panel to the end of
   // the page for a moment. Moving an iframe reloads it, so the map would load on every page.
+  //
+  // The scrim fades while the panel is wiped in; the panel's scale starts a beat later and
+  // lands first, so the panel settles while the wipe is still finishing.
   createTimeline = () => {
     this.timeline = gsap
-      .timeline({ paused: true, onReverseComplete: this.handleReverseComplete })
-      .fromTo(this.scrim, { opacity: 0 }, { opacity: 1, duration: 0.3, ease: 'power2.out' })
-      .fromTo(
-        this.panel,
-        { opacity: 0, yPercent: 3, scale: 0.97 },
-        { opacity: 1, yPercent: 0, scale: 1, duration: 0.5, ease: 'power4.out' },
-        '<' + Delays.Two,
-      )
+      .timeline({ paused: true })
+      .fromTo(this.scrim, { opacity: 0 }, { opacity: 1, duration: 0.5, ease: 'power2.out' })
+      .fromTo(this.panel, { clipPath: CLIP_HIDDEN }, { clipPath: CLIP_SHOWN, duration: 0.9, ease: 'expo.out' }, '<')
+      .fromTo(this.panel, { scale: 0.94 }, { scale: 1, duration: 0.6, ease: 'expo.out' }, '<' + Delays.Four)
   }
 
   bindEvents = () => {
@@ -117,19 +121,20 @@ export default class Modal {
     this.open()
   }
 
-  // Escape: play the timeline back first; handleReverseComplete then closes the dialog.
+  // Escape: play the timeline back first; handleRewindComplete then closes the dialog.
   handleCancel = (event) => {
     event.preventDefault()
     this.close()
   }
 
-  // The dialog is closed, by handleReverseComplete or by the browser itself.
+  // The dialog is closed, by handleRewindComplete or by the browser itself.
   handleClose = () => {
     this.opened = false
+    this.rewind?.kill()
     this.timeline?.pause(0)
   }
 
-  handleReverseComplete = () => this.element.close()
+  handleRewindComplete = () => this.element.close()
 
   handleKeydown = (event) => {
     if (!this.opened) return
@@ -148,16 +153,31 @@ export default class Modal {
     if (!this.element.open) this.element.showModal()
     if (!this.timeline) this.createTimeline()
 
+    this.rewind?.kill()
+
     if (this.reducedMotion) this.timeline.progress(1)
-    else this.timeline.timeScale(1).play()
+    else this.timeline.play()
   }
 
+  // Closing plays the same timeline back. Expo hardly moves near its end, so a plain
+  // reverse would start with a dead beat. An eased playhead skips through that part, so
+  // the panel leaves on the first frame.
   close = () => {
     if (!this.opened) return
 
     this.opened = false
 
     if (this.reducedMotion) this.element.close()
-    else this.timeline.timeScale(CLOSE_SPEED).reverse()
+    else this.rewindTimeline()
+  }
+
+  rewindTimeline = () => {
+    this.timeline.pause()
+    this.rewind = gsap.to(this.timeline, {
+      time: 0,
+      duration: CLOSE_DURATION,
+      ease: 'power3.out',
+      onComplete: this.handleRewindComplete,
+    })
   }
 }
